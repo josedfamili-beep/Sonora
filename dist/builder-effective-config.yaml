@@ -1,0 +1,18 @@
+directories:
+  output: dist
+  buildResources: build
+appId: com.sonora.musicplayer
+productName: Sonora
+files:
+  - filter:
+      - index.html
+      - main.js
+      - package.json
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+electronVersion: 43.3.0

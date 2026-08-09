@@ -1,0 +1,2383 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Sonora — Music Player</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Music Metadata -->
+    <script type="importmap">
+    {
+        "imports": {
+            "music-metadata": "https://cdn.jsdelivr.net/npm/music-metadata-browser@2.5.0/+esm"
+        }
+    }
+    </script>
+
+    <style>
+
+        body {
+            background:
+                radial-gradient(
+                    circle at 50% -20%,
+                    rgba(99, 102, 241, 0.14),
+                    transparent 40%
+                ),
+                #09090b;
+        }
+
+        .glass {
+            background: rgba(15, 15, 18, 0.84);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        .song {
+            transition: background .2s ease;
+        }
+
+        .song:hover {
+            background: rgba(255,255,255,.04);
+        }
+
+        .song.active {
+            background: rgba(255,255,255,.07);
+        }
+
+        .album-cover {
+            object-fit: cover;
+        }
+
+        .placeholder-cover {
+            background:
+                linear-gradient(
+                    135deg,
+                    #27272a,
+                    #18181b
+                );
+        }
+
+        input[type="range"] {
+            appearance: none;
+            height: 4px;
+            border-radius: 999px;
+            background: #3f3f46;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+        }
+
+        .loading {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: .45;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        .scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .scrollbar::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 999px;
+        }
+
+    </style>
+
+</head>
+
+
+<body class="text-zinc-100 min-h-screen font-sans">
+
+
+<!-- =========================================================
+     APP
+========================================================= -->
+
+<div class="min-h-screen pb-28">
+
+
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
+
+    <header class="sticky top-0 z-40 glass border-b border-white/5">
+
+        <div class="max-w-7xl mx-auto px-5 lg:px-8">
+
+            <div class="h-20 flex items-center justify-between gap-6">
+
+
+                <!-- LOGO -->
+
+                <div class="flex items-center gap-3 shrink-0">
+
+                    <div class="w-10 h-10 rounded-xl bg-white text-black flex items-center justify-center">
+
+                        <i
+                            data-lucide="music-2"
+                            class="w-5 h-5">
+                        </i>
+
+                    </div>
+
+                    <div>
+
+                        <h1 class="font-semibold">
+                            Sonora
+                        </h1>
+
+                        <p class="text-xs text-zinc-500">
+                            Music Player
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <!-- SEARCH -->
+
+                <div class="hidden md:block flex-1 max-w-xl">
+
+                    <div class="relative">
+
+                        <i
+                            data-lucide="search"
+                            class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500">
+                        </i>
+
+                        <input
+                            id="searchInput"
+                            type="text"
+                            placeholder="Buscar canciones, artistas o álbumes..."
+                            class="w-full h-11 bg-zinc-900 border border-white/5 rounded-xl pl-11 pr-4 text-sm outline-none focus:border-zinc-600 transition">
+
+                    </div>
+
+                </div>
+
+
+                <!-- SELECT FOLDER -->
+
+                <button
+                    id="selectFolder"
+                    class="flex items-center gap-2 px-4 h-10 bg-white text-black rounded-xl text-sm font-medium hover:bg-zinc-200 transition">
+
+                    <i
+                        data-lucide="folder-open"
+                        class="w-4 h-4">
+                    </i>
+
+                    Seleccionar carpeta
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </header>
+
+
+
+    <!-- =====================================================
+         HERO
+    ====================================================== -->
+
+    <section class="max-w-7xl mx-auto px-5 lg:px-8 pt-12">
+
+        <p class="text-xs text-zinc-600 tracking-widest uppercase">
+            Tu biblioteca musical
+        </p>
+
+        <h2 class="text-4xl md:text-6xl font-semibold tracking-tight mt-2">
+
+            Toda tu música.
+
+            <span class="text-zinc-600">
+                En un solo lugar.
+            </span>
+
+        </h2>
+
+        <p class="text-zinc-500 max-w-xl mt-5 leading-relaxed">
+
+            Selecciona una carpeta y Sonora organizará automáticamente
+            tus canciones utilizando sus metadatos.
+
+        </p>
+
+    </section>
+
+
+
+    <!-- =====================================================
+         STATS
+    ====================================================== -->
+
+    <section class="max-w-7xl mx-auto px-5 lg:px-8 mt-12">
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+
+
+            <!-- SONGS -->
+
+            <div class="bg-zinc-900/60 border border-white/5 rounded-2xl p-5">
+
+                <p class="text-sm text-zinc-500">
+                    Canciones
+                </p>
+
+                <p
+                    id="songCount"
+                    class="text-2xl font-semibold mt-2">
+
+                    0
+
+                </p>
+
+            </div>
+
+
+            <!-- ARTISTS -->
+
+            <div class="bg-zinc-900/60 border border-white/5 rounded-2xl p-5">
+
+                <p class="text-sm text-zinc-500">
+                    Artistas
+                </p>
+
+                <p
+                    id="artistCount"
+                    class="text-2xl font-semibold mt-2">
+
+                    0
+
+                </p>
+
+            </div>
+
+
+            <!-- ALBUMS -->
+
+            <div class="bg-zinc-900/60 border border-white/5 rounded-2xl p-5">
+
+                <p class="text-sm text-zinc-500">
+                    Álbumes
+                </p>
+
+                <p
+                    id="albumCount"
+                    class="text-2xl font-semibold mt-2">
+
+                    0
+
+                </p>
+
+            </div>
+
+
+            <!-- FOLDER -->
+
+            <div class="bg-zinc-900/60 border border-white/5 rounded-2xl p-5">
+
+                <p class="text-sm text-zinc-500">
+                    Carpeta
+                </p>
+
+                <p
+                    id="folderName"
+                    class="text-sm font-medium mt-3 truncate">
+
+                    Ninguna
+
+                </p>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+
+    <!-- =====================================================
+         LIBRARY
+    ====================================================== -->
+
+    <main class="max-w-7xl mx-auto px-5 lg:px-8 mt-14">
+
+
+        <!-- TITLE -->
+
+        <div class="flex items-end justify-between mb-6">
+
+            <div>
+
+                <p class="text-xs text-zinc-600 uppercase tracking-widest">
+                    Biblioteca
+                </p>
+
+                <h3 class="text-2xl font-semibold mt-1">
+                    Canciones
+                </h3>
+
+            </div>
+
+            <span
+                id="libraryStatus"
+                class="text-xs text-zinc-600">
+
+                Selecciona una carpeta
+
+            </span>
+
+        </div>
+
+
+
+        <!-- =================================================
+             LOADING
+        ================================================== -->
+
+        <div
+            id="loadingState"
+            class="hidden border border-white/5 rounded-2xl py-20 text-center">
+
+            <div class="loading">
+
+                <div class="w-12 h-12 mx-auto rounded-xl bg-zinc-900 flex items-center justify-center">
+
+                    <i
+                        data-lucide="scan-search"
+                        class="w-6 h-6 text-zinc-500">
+                    </i>
+
+                </div>
+
+                <h3 class="font-medium mt-5">
+                    Analizando tu música...
+                </h3>
+
+                <p
+                    id="loadingText"
+                    class="text-sm text-zinc-600 mt-2">
+
+                    Buscando archivos de audio.
+
+                </p>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- =================================================
+             EMPTY
+        ================================================== -->
+
+        <div
+            id="emptyState"
+            class="border border-dashed border-white/10 rounded-2xl py-24 text-center">
+
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-zinc-900 flex items-center justify-center">
+
+                <i
+                    data-lucide="music"
+                    class="w-7 h-7 text-zinc-600">
+                </i>
+
+            </div>
+
+            <h3 class="font-medium mt-5">
+                Tu biblioteca está vacía
+            </h3>
+
+            <p class="text-sm text-zinc-600 mt-2">
+                Selecciona una carpeta que contenga música.
+            </p>
+
+            <button
+                id="emptySelectFolder"
+                class="mt-6 px-5 h-10 rounded-xl bg-white text-black text-sm font-medium">
+
+                Seleccionar carpeta
+
+            </button>
+
+        </div>
+
+
+
+        <!-- =================================================
+             SONG LIST
+        ================================================== -->
+
+        <div
+            id="songList"
+            class="hidden bg-zinc-900/40 border border-white/5 rounded-2xl overflow-hidden scrollbar">
+
+        </div>
+
+    </main>
+
+</div>
+
+
+
+<!-- =========================================================
+     PLAYER
+========================================================= -->
+
+<footer class="fixed bottom-0 left-0 right-0 z-50 glass border-t border-white/10">
+
+    <div class="max-w-7xl mx-auto px-5 lg:px-8">
+
+        <div class="h-24 flex items-center gap-5">
+
+
+            <!-- CURRENT SONG -->
+
+            <div class="w-64 shrink-0 flex items-center gap-3">
+
+                <div
+                    id="playerCover"
+                    class="w-14 h-14 rounded-xl placeholder-cover flex items-center justify-center overflow-hidden">
+
+                    <i
+                        data-lucide="music"
+                        class="text-zinc-600">
+                    </i>
+
+                </div>
+
+                <div class="min-w-0">
+
+                    <p
+                        id="playerTitle"
+                        class="text-sm font-medium truncate">
+
+                        Ninguna canción
+
+                    </p>
+
+                    <p
+                        id="playerArtist"
+                        class="text-xs text-zinc-600 truncate">
+
+                        Selecciona una canción
+
+                    </p>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- CONTROLS -->
+
+            <div class="flex-1 max-w-2xl mx-auto">
+
+                <div class="flex justify-center items-center gap-5">
+
+                    <button
+                        id="previousButton"
+                        class="text-zinc-500 hover:text-white transition">
+
+                        <i data-lucide="skip-back"></i>
+
+                    </button>
+
+
+                    <button
+                        id="playButton"
+                        class="w-11 h-11 rounded-full bg-white text-black flex items-center justify-center">
+
+                        <i
+                            id="playIcon"
+                            data-lucide="play">
+                        </i>
+
+                    </button>
+
+
+                    <button
+                        id="nextButton"
+                        class="text-zinc-500 hover:text-white transition">
+
+                        <i data-lucide="skip-forward"></i>
+
+                    </button>
+
+                </div>
+
+
+                <!-- PROGRESS -->
+
+                <div class="flex items-center gap-3 mt-2">
+
+                    <span
+                        id="currentTime"
+                        class="text-[10px] text-zinc-600">
+
+                        0:00
+
+                    </span>
+
+                    <input
+                        id="progress"
+                        type="range"
+                        min="0"
+                        max="100"
+                        value="0"
+                        class="flex-1">
+
+                    <span
+                        id="duration"
+                        class="text-[10px] text-zinc-600">
+
+                        0:00
+
+                    </span>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- VOLUME -->
+
+            <div class="hidden md:flex items-center gap-3 w-40">
+
+                <i
+                    data-lucide="volume-2"
+                    class="w-4 h-4 text-zinc-500">
+                </i>
+
+                <input
+                    id="volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="70"
+                    class="w-full">
+
+            </div>
+
+        </div>
+
+    </div>
+
+</footer>
+
+
+
+<!-- =========================================================
+     AUDIO
+========================================================= -->
+
+<audio id="audio"></audio>
+
+
+
+<!-- =========================================================
+     JAVASCRIPT
+========================================================= -->
+
+<script type="module">
+
+import { parseBlob } from "music-metadata";
+
+lucide.createIcons();
+
+
+/* =========================================================
+   ELEMENTOS
+========================================================= */
+
+const selectFolderButton =
+    document.getElementById("selectFolder");
+
+const emptySelectFolder =
+    document.getElementById("emptySelectFolder");
+
+const songList =
+    document.getElementById("songList");
+
+const emptyState =
+    document.getElementById("emptyState");
+
+const loadingState =
+    document.getElementById("loadingState");
+
+const loadingText =
+    document.getElementById("loadingText");
+
+const songCount =
+    document.getElementById("songCount");
+
+const artistCount =
+    document.getElementById("artistCount");
+
+const albumCount =
+    document.getElementById("albumCount");
+
+const folderName =
+    document.getElementById("folderName");
+
+const libraryStatus =
+    document.getElementById("libraryStatus");
+
+const audio =
+    document.getElementById("audio");
+
+const playButton =
+    document.getElementById("playButton");
+
+const playIcon =
+    document.getElementById("playIcon");
+
+const progress =
+    document.getElementById("progress");
+
+const volume =
+    document.getElementById("volume");
+
+const currentTime =
+    document.getElementById("currentTime");
+
+const duration =
+    document.getElementById("duration");
+
+const playerTitle =
+    document.getElementById("playerTitle");
+
+const playerArtist =
+    document.getElementById("playerArtist");
+
+const playerCover =
+    document.getElementById("playerCover");
+
+const searchInput =
+    document.getElementById("searchInput");
+
+
+/* =========================================================
+   VARIABLES
+========================================================= */
+
+let songs = [];
+
+let currentSongIndex = -1;
+
+let currentObjectUrl = null;
+
+
+
+/* =========================================================
+   SELECCIONAR CARPETA
+========================================================= */
+
+async function selectFolder() {
+
+    if (!window.showDirectoryPicker) {
+
+        alert(
+            "Tu navegador no soporta esta función. Utiliza Google Chrome o Microsoft Edge."
+        );
+
+        return;
+
+    }
+
+
+    try {
+
+        const directoryHandle =
+            await window.showDirectoryPicker();
+
+
+        songs = [];
+
+        /*
+        |--------------------------------------------------------------------------
+        | Limpiar biblioteca modular
+        |--------------------------------------------------------------------------
+        */
+
+        try {
+
+            const library =
+                await import(
+                    "./js/library.js"
+                );
+
+
+            library.clearLibrary();
+
+        } catch (error) {
+
+            console.error(
+                "No se pudo limpiar la biblioteca:",
+                error
+            );
+
+        }
+
+
+        folderName.textContent =
+            directoryHandle.name;
+
+
+        emptyState.classList.add("hidden");
+
+        songList.classList.add("hidden");
+
+        loadingState.classList.remove("hidden");
+
+
+        libraryStatus.textContent =
+            "Analizando biblioteca...";
+
+
+        await scanDirectory(directoryHandle);
+
+
+        loadingState.classList.add("hidden");
+
+
+        updateStatistics();
+
+
+        if (songs.length === 0) {
+
+            emptyState.classList.remove("hidden");
+
+            libraryStatus.textContent =
+                "No se encontraron archivos de audio";
+
+            return;
+
+        }
+
+
+        songList.classList.remove("hidden");
+
+
+        libraryStatus.textContent =
+            `${songs.length} canciones encontradas`;
+
+
+        renderSongs();
+
+
+    } catch (error) {
+
+        console.error(error);
+
+        loadingState.classList.add("hidden");
+
+        libraryStatus.textContent =
+            "Selección cancelada";
+
+    }
+
+}
+
+
+
+/* =========================================================
+   ANALIZAR DIRECTORIO
+========================================================= */
+
+import {
+    clearLibrary,
+    addSong
+} from "./js/library.js";
+
+
+async function scanDirectory(
+    directoryHandle,
+    parentFolder = ""
+) {
+
+    for await (
+        const entry of directoryHandle.values()
+    ) {
+
+        /* =================================================
+           ARCHIVO
+        ================================================= */
+
+        if (
+            entry.kind === "file"
+        ) {
+
+            const file =
+                await entry.getFile();
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Ignorar archivos que no sean de audio
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                !isAudioFile(file)
+            ) {
+
+                continue;
+
+            }
+
+
+            loadingText.textContent =
+                `Analizando: ${file.name}`;
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Leer metadatos
+            |--------------------------------------------------------------------------
+            */
+
+            const song =
+                await readMetadata(
+                    file,
+                    parentFolder ||
+                    directoryHandle.name
+                );
+
+
+            if (song) {
+
+                /*
+                |--------------------------------------------------------------------------
+                | Guardar ruta de carpeta
+                |--------------------------------------------------------------------------
+                */
+
+                song.folder =
+                    parentFolder ||
+                    directoryHandle.name;
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | Mantener sistema anterior
+                |--------------------------------------------------------------------------
+                */
+
+                songs.push(song);
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | Biblioteca modular
+                |--------------------------------------------------------------------------
+                */
+
+                try {
+
+                    const library =
+                        await import(
+                            "./js/library.js"
+                        );
+
+
+                    library.addSong(
+                        song
+                    );
+
+                } catch (error) {
+
+                    console.error(
+                        "Error agregando canción a la biblioteca:",
+                        error
+                    );
+
+                }
+
+            }
+
+        }
+
+
+        /* =================================================
+           SUBCARPETA
+        ================================================= */
+
+        else if (
+            entry.kind === "directory"
+        ) {
+
+            /*
+            |--------------------------------------------------------------------------
+            | Construir ruta relativa
+            |--------------------------------------------------------------------------
+            */
+
+            const folderPath =
+                parentFolder
+                    ? `${parentFolder}/${entry.name}`
+                    : entry.name;
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Continuar escaneando
+            |--------------------------------------------------------------------------
+            */
+
+            await scanDirectory(
+                entry,
+                folderPath
+            );
+
+        }
+
+    }
+
+}
+
+
+
+/* =========================================================
+   COMPROBAR AUDIO
+========================================================= */
+
+function isAudioFile(file) {
+
+    const extensions = [
+
+        ".mp3",
+        ".wav",
+        ".ogg",
+        ".m4a",
+        ".aac",
+        ".flac",
+        ".opus",
+        ".webm"
+
+    ];
+
+
+    const filename =
+        file.name.toLowerCase();
+
+
+    return extensions.some(
+        extension =>
+            filename.endsWith(extension)
+    );
+
+}
+
+
+
+/* =========================================================
+   LEER METADATOS
+========================================================= */
+
+async function readMetadata(file) {
+
+    try {
+
+        const metadata =
+            await parseBlob(file);
+
+
+        const common =
+            metadata.common;
+
+
+        let cover = null;
+
+
+        /* ================================================
+           PORTADA
+        ================================================= */
+
+        if (
+            common.picture &&
+            common.picture.length > 0
+        ) {
+
+            const picture =
+                common.picture[0];
+
+
+            const blob =
+                new Blob(
+                    [picture.data],
+                    {
+                        type:
+                            picture.format ||
+                            "image/jpeg"
+                    }
+                );
+
+
+            cover =
+                URL.createObjectURL(blob);
+
+        }
+
+
+        /* ================================================
+           DATOS
+        ================================================= */
+
+        const title =
+            common.title ||
+            removeExtension(file.name);
+
+
+        const artist =
+            common.artist ||
+            "Artista desconocido";
+
+
+        const album =
+            common.album ||
+            "Álbum desconocido";
+
+
+        const genre =
+            common.genre &&
+            common.genre.length > 0
+                ? common.genre[0]
+                : "Sin género";
+
+
+        const year =
+            common.year ||
+            null;
+
+
+        const track =
+            common.track?.no ||
+            null;
+
+
+        return {
+
+            file: file,
+
+            url: URL.createObjectURL(file),
+
+            title: title,
+
+            artist: artist,
+
+            album: album,
+
+            genre: genre,
+
+            year: year,
+
+            track: track,
+
+            cover: cover,
+
+            duration:
+                metadata.format.duration || 0
+
+        };
+
+
+    } catch (error) {
+
+        console.warn(
+            "No se pudieron leer los metadatos:",
+            file.name,
+            error
+        );
+
+
+        /* ================================================
+           FALLBACK
+        ================================================= */
+
+        return {
+
+            file: file,
+
+            url: URL.createObjectURL(file),
+
+            title:
+                removeExtension(file.name),
+
+            artist:
+                "Artista desconocido",
+
+            album:
+                "Álbum desconocido",
+
+            genre:
+                "Sin género",
+
+            year:
+                null,
+
+            track:
+                null,
+
+            cover:
+                null,
+
+            duration:
+                0
+
+        };
+
+    }
+
+}
+
+
+
+/* =========================================================
+   ESTADÍSTICAS
+========================================================= */
+
+function updateStatistics() {
+
+    const artists =
+        new Set();
+
+    const albums =
+        new Set();
+
+
+    songs.forEach(song => {
+
+        if (
+            song.artist &&
+            song.artist !== "Artista desconocido"
+        ) {
+
+            artists.add(
+                song.artist
+            );
+
+        }
+
+
+        if (
+            song.album &&
+            song.album !== "Álbum desconocido"
+        ) {
+
+            albums.add(
+                `${song.artist}|||${song.album}`
+            );
+
+        }
+
+    });
+
+
+    songCount.textContent =
+        songs.length;
+
+
+    artistCount.textContent =
+        artists.size;
+
+
+    albumCount.textContent =
+        albums.size;
+
+}
+
+
+
+/* =========================================================
+   RENDERIZAR CANCIONES
+========================================================= */
+
+function renderSongs(filter = "") {
+
+    songList.innerHTML = "";
+
+    const query =
+        filter
+            .toLowerCase()
+            .trim();
+
+
+    const filteredSongs =
+        songs.filter(song => {
+
+            const searchableText = [
+
+                song.title,
+                song.artist,
+                song.album,
+                song.genre
+
+            ]
+                .join(" ")
+                .toLowerCase();
+
+
+            return searchableText.includes(query);
+
+        });
+
+
+    if (filteredSongs.length === 0) {
+
+        songList.innerHTML = `
+
+            <div class="py-16 text-center">
+
+                <i
+                    data-lucide="search-x"
+                    class="w-8 h-8 mx-auto text-zinc-700">
+                </i>
+
+                <p class="text-sm text-zinc-500 mt-4">
+                    No se encontraron canciones.
+                </p>
+
+            </div>
+
+        `;
+
+        lucide.createIcons();
+
+        return;
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | ENCABEZADO
+    |--------------------------------------------------------------------------
+    */
+
+    const header =
+        document.createElement("div");
+
+
+    header.className =
+        "grid grid-cols-[48px_minmax(180px,1fr)_220px_130px_70px_60px] gap-4 items-center px-5 py-3 border-b border-white/10 text-xs text-zinc-500 uppercase tracking-wider";
+
+
+    header.innerHTML = `
+
+        <div></div>
+
+        <div>
+            Canción
+        </div>
+
+        <div>
+            Álbum
+        </div>
+
+        <div>
+            Género
+        </div>
+
+        <div>
+            Año
+        </div>
+
+        <div class="text-right">
+            Duración
+        </div>
+
+    `;
+
+
+    songList.appendChild(
+        header
+    );
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | CANCIONES
+    |--------------------------------------------------------------------------
+    */
+
+    filteredSongs.forEach(song => {
+
+        const index =
+            songs.indexOf(song);
+
+
+        const element =
+            document.createElement("div");
+
+
+        element.className =
+            "song grid grid-cols-[48px_minmax(180px,1fr)_220px_130px_70px_60px] gap-4 items-center px-5 py-3 border-b border-white/5 cursor-pointer hover:bg-white/[0.03] transition";
+
+
+        if (
+            index === currentSongIndex
+        ) {
+
+            element.classList.add(
+                "active"
+            );
+
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | PORTADA
+        |--------------------------------------------------------------------------
+        */
+
+        const coverHTML =
+            song.cover
+
+                ? `
+                    <img
+                        src="${song.cover}"
+                        class="w-full h-full object-cover"
+                        alt="">
+                  `
+
+                : `
+                    <div class="w-full h-full flex items-center justify-center">
+
+                        <i
+                            data-lucide="music-2"
+                            class="w-4 h-4 text-zinc-600">
+                        </i>
+
+                    </div>
+                  `;
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | HTML
+        |--------------------------------------------------------------------------
+        */
+
+        element.innerHTML = `
+
+            <!-- PORTADA -->
+
+            <div
+                class="w-12 h-12 rounded-lg overflow-hidden shrink-0 placeholder-cover">
+
+                ${coverHTML}
+
+            </div>
+
+
+            <!-- CANCIÓN -->
+
+            <div class="min-w-0">
+
+                <p
+                    class="text-sm font-medium truncate">
+
+                    ${escapeHTML(song.title)}
+
+                </p>
+
+
+                <button
+                    type="button"
+                    data-artist
+                    class="text-xs text-zinc-500 hover:text-white truncate mt-1 transition">
+
+                    ${escapeHTML(song.artist)}
+
+                </button>
+
+            </div>
+
+
+            <!-- ÁLBUM -->
+
+            <button
+                type="button"
+                data-album
+                class="text-xs text-zinc-500 hover:text-white truncate text-left transition">
+
+                ${escapeHTML(song.album)}
+
+            </button>
+
+
+            <!-- GÉNERO -->
+
+            <div
+                class="text-xs text-zinc-500 truncate">
+
+                ${escapeHTML(song.genre || "Sin género")}
+
+            </div>
+
+
+            <!-- AÑO -->
+
+            <div
+                class="text-xs text-zinc-500">
+
+                ${song.year || "—"}
+
+            </div>
+
+
+            <!-- DURACIÓN -->
+
+            <div
+                class="text-xs text-zinc-600 text-right">
+
+                ${formatTime(song.duration)}
+
+            </div>
+
+        `;
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | REPRODUCIR CANCIÓN
+        |--------------------------------------------------------------------------
+        */
+
+        element.addEventListener(
+            "click",
+            () => {
+
+                playSong(index);
+
+            }
+        );
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | ARTISTA
+        |--------------------------------------------------------------------------
+        */
+
+        const artistButton =
+            element.querySelector(
+                "[data-artist]"
+            );
+
+
+        artistButton.addEventListener(
+            "click",
+            event => {
+
+                event.stopPropagation();
+
+
+                playArtist(
+                    song.artist
+                );
+
+            }
+        );
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | ÁLBUM
+        |--------------------------------------------------------------------------
+        */
+
+        const albumButton =
+            element.querySelector(
+                "[data-album]"
+            );
+
+
+        albumButton.addEventListener(
+            "click",
+            event => {
+
+                event.stopPropagation();
+
+
+                playAlbum(
+                    song.artist,
+                    song.album
+                );
+
+            }
+        );
+
+
+        songList.appendChild(
+            element
+        );
+
+    });
+
+
+    lucide.createIcons();
+
+}
+
+/*
+|--------------------------------------------------------------------------
+| Reproducir un contexto completo
+|--------------------------------------------------------------------------
+*/
+
+async function playContext(
+    contextSongs,
+    startIndex = 0
+) {
+
+    if (
+        !contextSongs ||
+        contextSongs.length === 0
+    ) {
+
+        return;
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Importar cola
+    |--------------------------------------------------------------------------
+    */
+
+    const queueModule =
+        await import(
+            "./js/queue.js"
+        );
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Crear cola
+    |--------------------------------------------------------------------------
+    */
+
+    queueModule.setQueue(
+        contextSongs,
+        startIndex
+    );
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Guardar posición
+    |--------------------------------------------------------------------------
+    */
+
+    currentSongIndex =
+        startIndex;
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Obtener canción
+    |--------------------------------------------------------------------------
+    */
+
+    const song =
+        contextSongs[startIndex];
+
+
+    if (!song) {
+
+        return;
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Audio
+    |--------------------------------------------------------------------------
+    */
+
+    audio.src =
+        song.url;
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Información
+    |--------------------------------------------------------------------------
+    */
+
+    playerTitle.textContent =
+        song.title;
+
+
+    playerArtist.textContent =
+        song.artist;
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Portada
+    |--------------------------------------------------------------------------
+    */
+
+    if (
+        song.cover
+    ) {
+
+        playerCover.innerHTML = `
+
+            <img
+                src="${song.cover}"
+                class="w-full h-full object-cover"
+                alt="">
+        `;
+
+    } else {
+
+        playerCover.innerHTML = `
+
+            <i
+                data-lucide="music"
+                class="text-zinc-600">
+            </i>
+
+        `;
+
+
+        lucide.createIcons();
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reproducir
+    |--------------------------------------------------------------------------
+    */
+
+    try {
+
+        await audio.play();
+
+        updatePlayButton(
+            true
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Error al reproducir:",
+            error
+        );
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Actualizar canciones
+    |--------------------------------------------------------------------------
+    */
+
+    renderSongs(
+        searchInput.value
+    );
+
+}
+
+/* =========================================================
+   REPRODUCIR
+========================================================= */
+
+async function playSong(index) {
+
+    if (!songs[index]) {
+        return;
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | La lista principal representa toda la biblioteca
+    |--------------------------------------------------------------------------
+    */
+
+    try {
+
+        const queueModule =
+            await import("./js/queue.js");
+
+
+        queueModule.setQueue(
+            songs,
+            index
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Error creando cola:",
+            error
+        );
+
+    }
+
+
+    currentSongIndex =
+        index;
+
+
+    const song =
+        songs[index];
+
+
+    audio.src =
+        song.url;
+
+
+    playerTitle.textContent =
+        song.title;
+
+
+    playerArtist.textContent =
+        song.artist;
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Portada
+    |--------------------------------------------------------------------------
+    */
+
+    if (song.cover) {
+
+        playerCover.innerHTML = `
+
+            <img
+                src="${song.cover}"
+                class="w-full h-full object-cover"
+                alt="">
+
+        `;
+
+    } else {
+
+        playerCover.innerHTML = `
+
+            <i
+                data-lucide="music"
+                class="text-zinc-600">
+            </i>
+
+        `;
+
+        lucide.createIcons();
+
+    }
+
+
+    try {
+
+        await audio.play();
+
+        updatePlayButton(true);
+
+    } catch (error) {
+
+        console.error(
+            "No se pudo reproducir:",
+            error
+        );
+
+    }
+
+
+    renderSongs(
+        searchInput.value
+    );
+
+}
+
+async function playContextSongs(
+    contextSongs,
+    startIndex = 0
+) {
+
+    if (
+        !contextSongs ||
+        contextSongs.length === 0
+    ) {
+        return;
+    }
+
+
+    const song =
+        contextSongs[startIndex];
+
+
+    if (!song) {
+        return;
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Crear nueva cola
+    |--------------------------------------------------------------------------
+    */
+
+    const queueModule =
+        await import(
+            "./js/queue.js"
+        );
+
+
+    queueModule.setQueue(
+        contextSongs,
+        startIndex
+    );
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Buscar posición dentro de la biblioteca
+    |--------------------------------------------------------------------------
+    |--------------------------------------------------------------------------
+    */
+
+    currentSongIndex =
+        songs.indexOf(song);
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reproductor
+    |--------------------------------------------------------------------------
+    */
+
+    audio.src =
+        song.url;
+
+
+    playerTitle.textContent =
+        song.title;
+
+
+    playerArtist.textContent =
+        song.artist;
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Portada
+    |--------------------------------------------------------------------------
+    */
+
+    if (song.cover) {
+
+        playerCover.innerHTML = `
+
+            <img
+                src="${song.cover}"
+                class="w-full h-full object-cover"
+                alt="">
+
+        `;
+
+    } else {
+
+        playerCover.innerHTML = `
+
+            <i
+                data-lucide="music"
+                class="text-zinc-600">
+            </i>
+
+        `;
+
+        lucide.createIcons();
+
+    }
+
+
+    try {
+
+        await audio.play();
+
+        updatePlayButton(true);
+
+    } catch (error) {
+
+        console.error(
+            "No se pudo reproducir:",
+            error
+        );
+
+    }
+
+
+    renderSongs(
+        searchInput.value
+    );
+
+}
+
+async function playArtist(
+    artist,
+    startIndex = 0
+) {
+
+    const library =
+        await import(
+            "./js/library.js"
+        );
+
+
+    const artistSongs =
+        library.getSongsByArtist(
+            artist
+        );
+
+
+    await playContextSongs(
+        artistSongs,
+        startIndex
+    );
+
+}
+
+async function playAlbum(
+    artist,
+    album,
+    startIndex = 0
+) {
+
+    const library =
+        await import(
+            "./js/library.js"
+        );
+
+
+    const albumSongs =
+        library.getSongsByAlbum(
+            artist,
+            album
+        );
+
+
+    await playContextSongs(
+        albumSongs,
+        startIndex
+    );
+
+}
+
+/* =========================================================
+   PLAY / PAUSE
+========================================================= */
+
+playButton.addEventListener(
+    "click",
+    () => {
+
+        if (!audio.src) {
+
+            if (songs.length > 0) {
+
+                playSong(0);
+
+            }
+
+            return;
+
+        }
+
+
+        if (audio.paused) {
+
+            audio.play();
+
+            updatePlayButton(true);
+
+        } else {
+
+            audio.pause();
+
+            updatePlayButton(false);
+
+        }
+
+    }
+);
+
+
+
+/* =========================================================
+   PLAY ICON
+========================================================= */
+
+function updatePlayButton(
+    isPlaying
+) {
+
+    playIcon.setAttribute(
+        "data-lucide",
+        isPlaying
+            ? "pause"
+            : "play"
+    );
+
+
+    lucide.createIcons();
+
+}
+
+
+
+/* =========================================================
+   NEXT
+========================================================= */
+
+document
+    .getElementById("nextButton")
+    .addEventListener(
+        "click",
+        () => {
+
+            if (songs.length === 0) {
+                return;
+            }
+
+
+            let next =
+                currentSongIndex + 1;
+
+
+            if (
+                next >= songs.length
+            ) {
+
+                next = 0;
+
+            }
+
+
+            playSong(next);
+
+        }
+    );
+
+
+
+/* =========================================================
+   PREVIOUS
+========================================================= */
+
+document
+    .getElementById("previousButton")
+    .addEventListener(
+        "click",
+        () => {
+
+            if (songs.length === 0) {
+                return;
+            }
+
+
+            let previous =
+                currentSongIndex - 1;
+
+
+            if (previous < 0) {
+
+                previous =
+                    songs.length - 1;
+
+            }
+
+
+            playSong(previous);
+
+        }
+    );
+
+
+
+/* =========================================================
+   AUDIO METADATA
+========================================================= */
+
+audio.addEventListener(
+    "loadedmetadata",
+    () => {
+
+        duration.textContent =
+            formatTime(
+                audio.duration
+            );
+
+    }
+);
+
+
+
+/* =========================================================
+   AUDIO PROGRESS
+========================================================= */
+
+audio.addEventListener(
+    "timeupdate",
+    () => {
+
+        if (!audio.duration) {
+            return;
+        }
+
+
+        const percentage =
+            (
+                audio.currentTime /
+                audio.duration
+            ) * 100;
+
+
+        progress.value =
+            percentage;
+
+
+        currentTime.textContent =
+            formatTime(
+                audio.currentTime
+            );
+
+    }
+);
+
+
+
+/* =========================================================
+   NEXT AUTOMÁTICO
+========================================================= */
+
+audio.addEventListener(
+    "ended",
+    () => {
+
+        let next =
+            currentSongIndex + 1;
+
+
+        if (
+            next >= songs.length
+        ) {
+
+            next = 0;
+
+        }
+
+
+        playSong(next);
+
+    }
+);
+
+
+
+/* =========================================================
+   PROGRESS BAR
+========================================================= */
+
+progress.addEventListener(
+    "input",
+    () => {
+
+        if (!audio.duration) {
+            return;
+        }
+
+
+        audio.currentTime =
+            (
+                progress.value / 100
+            ) * audio.duration;
+
+    }
+);
+
+
+
+/* =========================================================
+   VOLUME
+========================================================= */
+
+volume.addEventListener(
+    "input",
+    () => {
+
+        audio.volume =
+            volume.value / 100;
+
+    }
+);
+
+
+audio.volume =
+    volume.value / 100;
+
+
+
+/* =========================================================
+   SEARCH
+========================================================= */
+
+searchInput.addEventListener(
+    "input",
+    () => {
+
+        renderSongs(
+            searchInput.value
+        );
+
+    }
+);
+
+
+
+/* =========================================================
+   SELECT FOLDER BUTTONS
+========================================================= */
+
+selectFolderButton.addEventListener(
+    "click",
+    selectFolder
+);
+
+
+emptySelectFolder.addEventListener(
+    "click",
+    selectFolder
+);
+
+
+
+/* =========================================================
+   FORMAT TIME
+========================================================= */
+
+function formatTime(seconds) {
+
+    if (
+        !Number.isFinite(seconds) ||
+        seconds <= 0
+    ) {
+
+        return "0:00";
+
+    }
+
+
+    const minutes =
+        Math.floor(
+            seconds / 60
+        );
+
+
+    const remaining =
+        Math.floor(
+            seconds % 60
+        )
+        .toString()
+        .padStart(2, "0");
+
+
+    return `${minutes}:${remaining}`;
+
+}
+
+
+
+/* =========================================================
+   REMOVE EXTENSION
+========================================================= */
+
+function removeExtension(
+    filename
+) {
+
+    return filename.replace(
+        /\.[^/.]+$/,
+        ""
+    );
+
+}
+
+
+
+/* =========================================================
+   ESCAPE HTML
+========================================================= */
+
+function escapeHTML(text) {
+
+    const div =
+        document.createElement(
+            "div"
+        );
+
+
+    div.textContent =
+        String(text ?? "");
+
+
+    return div.innerHTML;
+
+}
+
+</script>
+
+<script type="module">
+    import { initializeApp } from "./js/app.js";
+
+    initializeApp();
+</script>
+</body>
+</html>
